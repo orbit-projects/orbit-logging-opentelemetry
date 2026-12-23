@@ -138,15 +138,17 @@ class OpenTelemetryLoggingPlugin(Plugin):
     async def _flush_logs(self, _: Mapping[str, object]) -> ControlResult:
         """Flush queued log records off-loop within the configured SDK deadline."""
         if self._closing:
-            return ControlResult("Log exporter is shutting down.", succeeded=False)
+            return ControlResult(summary="Log exporter is shutting down.", succeeded=False)
         flushed = await asyncio.to_thread(
             self._processor.force_flush,
             timeout_millis=self.config.export_timeout_millis,
         )
         return ControlResult(
-            "Pending logs were exported."
-            if flushed
-            else "Log exporter did not flush before its deadline.",
+            summary=(
+                "Pending logs were exported."
+                if flushed
+                else "Log exporter did not flush before its deadline."
+            ),
             succeeded=flushed,
         )
 
