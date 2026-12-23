@@ -6,3 +6,4 @@
   allowlisted Orbit request and trace context.
 - Exclude exception messages and stacks, cap message bodies, and document exporter and collector
   responsibilities.
+- Document the supported Python 3.11–3.14 range.
