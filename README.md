@@ -7,6 +7,7 @@ logger unless the caller explicitly selects it.
 
 **Status:** unpublished v0.1.0-alpha review candidate. Local tests use the OpenTelemetry in-memory
 exporter; OTLP collector connectivity and hosted CI are separate release gates.
+The package supports Python 3.11 through 3.14; review the [changelog](CHANGELOG.md) when upgrading.
 
 ## Install
 
