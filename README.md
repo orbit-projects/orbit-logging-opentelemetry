@@ -12,7 +12,8 @@ The package supports Python 3.11 through 3.14; review the [changelog](CHANGELOG.
 ## Install
 
 ```bash
-python -m pip install 'orbit-logging-opentelemetry[otlp-http]'
+# Run from the Orbit workspace root after checking out these sibling repositories.
+python -m pip install -e ./orbit-core -e ./orbit-logging -e './orbit-logging-opentelemetry[otlp-http]'
 ```
 
 For gRPC OTLP, install the `otlp-grpc` extra. Construct the SDK exporter and pass it to
