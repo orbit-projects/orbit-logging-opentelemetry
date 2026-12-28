@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Serialize manual log flush with shutdown and offload provider cleanup from the event loop.
+
 ## 0.1.0a1
 
 - Add opt-in OTel Logs export with a bounded batch processor, isolated provider ownership, and

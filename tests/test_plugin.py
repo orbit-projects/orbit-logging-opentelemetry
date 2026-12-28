@@ -13,7 +13,11 @@
 # limitations under the License.
 """Verify safe logging export and cross-signal trace correlation."""
 
+import asyncio
 import logging
+import threading
+from collections.abc import Sequence
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -26,6 +30,27 @@ from orbit.runtime.context import (
 )
 
 from orbit_logging_opentelemetry import OpenTelemetryLoggingConfig, OpenTelemetryLoggingPlugin
+
+
+class _BlockingExporter(InMemoryLogRecordExporter):
+    """Hold an export open to observe ordering against provider shutdown."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.export_started = threading.Event()
+        self.release_export = threading.Event()
+        self.shutdown_started = threading.Event()
+
+    def export(self, batch: Sequence[object]) -> Any:
+        self.export_started.set()
+        self.release_export.wait(timeout=5)
+        return super().export(batch)
+
+    def shutdown(self, timeout_millis: int = 30_000) -> None:
+        self.shutdown_started.set()
+
+    def force_flush(self, timeout_millis: int = 30_000) -> bool:
+        return True
 
 
 async def test_plugin_exports_context_and_omits_exception_text() -> None:
@@ -69,6 +94,44 @@ async def test_plugin_exports_context_and_omits_exception_text() -> None:
         assert "sensitive-value-must-not-export" not in str(record)
         assert "sensitive-value-must-not-export" not in str(attributes)
     finally:
+        logger.setLevel(original_level)
+        await plugin.deactivate()
+
+
+async def test_canceled_flush_finishes_before_provider_shutdown() -> None:
+    """Keep shutdown out of an export worker that continues after flush cancellation."""
+    exporter = _BlockingExporter()
+    logger = logging.getLogger("orbit.tests.otel.logs.blocking")
+    plugin = OpenTelemetryLoggingPlugin(
+        OpenTelemetryLoggingConfig(
+            service_name="orbit-tests",
+            logger_name=logger.name,
+            schedule_delay_millis=1_000,
+            max_queue_size=32,
+            max_export_batch_size=16,
+        ),
+        exporter=exporter,
+        logger=logger,
+    )
+    await plugin.activate()
+    original_level = logger.level
+    logger.setLevel(logging.WARNING)
+    try:
+        logger.warning("queued-before-flush")
+        flush = asyncio.create_task(plugin.control_actions[0].handler({}))
+        assert await asyncio.to_thread(exporter.export_started.wait, 1)
+        flush.cancel()
+        shutdown = asyncio.create_task(plugin.deactivate())
+        await asyncio.sleep(0)
+        assert not exporter.shutdown_started.is_set()
+
+        exporter.release_export.set()
+        with pytest.raises(asyncio.CancelledError):
+            await flush
+        await shutdown
+        assert exporter.shutdown_started.is_set()
+    finally:
+        exporter.release_export.set()
         logger.setLevel(original_level)
         await plugin.deactivate()
 

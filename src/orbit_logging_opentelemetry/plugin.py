@@ -19,6 +19,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Mapping
+from typing import Any
 
 from opentelemetry._logs import SeverityNumber
 from opentelemetry.sdk._logs import Logger, LoggerProvider, LogRecordLimits
@@ -81,6 +82,7 @@ class OpenTelemetryLoggingPlugin(Plugin):
         self._otel_logger = self._provider.get_logger("orbit-logging-opentelemetry", "0.1.0a1")
         self._handler = _OrbitLoggingHandler(config.level, self._otel_logger)
         self._closing = False
+        self._provider_lock = asyncio.Lock()
         self._shutdown_task: asyncio.Task[None] | None = None
         self.control_actions = (
             ControlAction(
@@ -120,29 +122,42 @@ class OpenTelemetryLoggingPlugin(Plugin):
     async def _shutdown(self) -> None:
         """Drain and stop the SDK processor within its configured export budget.
 
-        The installed OpenTelemetry SDK 1.45 shutdown call has no timeout parameter and its
-        threaded shutdown path can stall on supported Python interpreters. Flush on the SDK's
-        bounded processor API, then invoke idempotent shutdown after the queue has drained.
+        The SDK provider shutdown has no timeout parameter, so it runs off the event loop after the
+        bounded processor flush. Provider calls remain serialized across the entire shutdown.
         """
-        flushed = await asyncio.to_thread(
-            self._processor.force_flush,
-            timeout_millis=self.config.export_timeout_millis,
-        )
-        # The SDK exposes no timeout argument for shutdown. Stop its processor after the bounded
-        # flush attempt, then let the provider release its remaining SDK resources.
-        self._processor.shutdown()
-        self._provider.shutdown()
+        async with self._provider_lock:
+            flushed = await self._run_sdk_worker(
+                self._processor.force_flush,
+                timeout_millis=self.config.export_timeout_millis,
+            )
+            await self._run_sdk_worker(self._provider.shutdown)
         if not flushed:
             raise RuntimeError("OpenTelemetry log flush failed.")
+
+    async def _run_sdk_worker(self, callback: Any, **kwargs: Any) -> Any:
+        """Keep SDK worker ownership until the synchronous SDK call has actually returned."""
+        worker = asyncio.create_task(asyncio.to_thread(callback, **kwargs))
+        try:
+            return await asyncio.shield(worker)
+        except asyncio.CancelledError:
+            while not worker.done():
+                try:
+                    await asyncio.shield(worker)
+                except asyncio.CancelledError:
+                    continue
+                except Exception:
+                    break
+            raise
 
     async def _flush_logs(self, _: Mapping[str, object]) -> ControlResult:
         """Flush queued log records off-loop within the configured SDK deadline."""
         if self._closing:
             return ControlResult(summary="Log exporter is shutting down.", succeeded=False)
-        flushed = await asyncio.to_thread(
-            self._processor.force_flush,
-            timeout_millis=self.config.export_timeout_millis,
-        )
+        async with self._provider_lock:
+            flushed = await self._run_sdk_worker(
+                self._processor.force_flush,
+                timeout_millis=self.config.export_timeout_millis,
+            )
         return ControlResult(
             summary=(
                 "Pending logs were exported."
