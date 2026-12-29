@@ -6,10 +6,10 @@ from OTLP transport and collector configuration.
 
 ## Local setup and checks
 
-From a workspace checkout containing `orbit-core`, `orbit-logging`, and this repository:
+Install the Orbit Core and capability packages from the package sources configured for development.
+Then run the checks below:
 
 ```bash
-python -m pip install -e ../orbit-core -e ../orbit-logging
 python -m pip install -e '.[dev]' build
 pytest
 ruff check src tests
