@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Documentation
+
+- Replace workspace checkout commands and current publication-status text in public guides.
 - Serialize manual log flush with shutdown and offload provider cleanup from the event loop.
 
 ## 0.1.0a1

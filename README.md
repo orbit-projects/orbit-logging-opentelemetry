@@ -1,20 +1,19 @@
 # Orbit Logging OpenTelemetry
 
 `orbit-logging-opentelemetry` exports records from one explicitly selected Python logger through
-an isolated OpenTelemetry Logs SDK provider. It depends on [`orbit-logging`](../orbit-logging) for
+an isolated OpenTelemetry Logs SDK provider. It depends on [`orbit-logging`](https://github.com/orbit-projects/orbit-logging)
+for
 structured logging context and does not install a process-global provider or modify the root
 logger unless the caller explicitly selects it.
 
-**Status:** unpublished v0.1.0-alpha review candidate. Local tests use the OpenTelemetry in-memory
-exporter; OTLP collector connectivity and hosted CI are separate release gates.
+**Status:** pre-stable. Deterministic tests use the OpenTelemetry in-memory exporter. OTLP
+collector connectivity requires provider-side verification.
 The package supports Python 3.11 through 3.14; review the [changelog](CHANGELOG.md) when upgrading.
 
 ## Install
 
-```bash
-# Run from the Orbit workspace root after checking out these sibling repositories.
-python -m pip install -e ./orbit-core -e ./orbit-logging -e './orbit-logging-opentelemetry[otlp-http]'
-```
+Install this adapter and its Orbit Core and Orbit Logging dependencies from the package sources
+configured for your application. Add the `otlp-http` extra for HTTP export.
 
 For gRPC OTLP, install the `otlp-grpc` extra. Construct the SDK exporter and pass it to
 `OpenTelemetryLoggingPlugin`; transport endpoints, TLS, credentials, and exporter configuration
