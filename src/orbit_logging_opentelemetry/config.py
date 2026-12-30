@@ -40,8 +40,8 @@ class OpenTelemetryLoggingConfig(BaseModel):
     @field_validator("service_name", "logger_name")
     @classmethod
     def validate_identity(cls, value: str) -> str:
-        """Reject whitespace-only or control-bearing resource and logger names."""
-        if not value.strip() or any(ord(c) < 32 or ord(c) == 127 for c in value):
+        """Reject whitespace-only or nonprintable resource and logger names."""
+        if not value.strip() or not value.isprintable():
             raise ValueError("Telemetry identity values must be non-empty printable text.")
         return value
 

@@ -139,3 +139,12 @@ async def test_canceled_flush_finishes_before_provider_shutdown() -> None:
 def test_config_rejects_invalid_queue_bounds() -> None:
     with pytest.raises(ValueError):
         OpenTelemetryLoggingConfig(max_queue_size=1, max_export_batch_size=2)
+
+
+@pytest.mark.parametrize("field", ["service_name", "logger_name"])
+@pytest.mark.parametrize("value", ["bad\x85name", "bad\ud800name", "   "])
+def test_config_rejects_nonprintable_identity_values(field: str, value: str) -> None:
+    values = {"service_name": "orbit-tests", "logger_name": "orbit.tests"}
+    values[field] = value
+    with pytest.raises(ValueError):
+        OpenTelemetryLoggingConfig(**values)
