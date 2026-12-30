@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Security
+
+- Reject nonprintable Unicode in OpenTelemetry service and logger names.
+
 ### Documentation
 
 - Replace workspace checkout commands and current publication-status text in public guides.
